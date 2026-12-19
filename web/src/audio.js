@@ -18,7 +18,6 @@ export class SoundEngine {
     if (!AC) return;
     this.ctx = new AC();
 
-    // Car Engine synth
     this.engineGain = this.ctx.createGain();
     this.engineGain.gain.value = 0.0;
 
@@ -42,7 +41,6 @@ export class SoundEngine {
     this.engineOsc.start();
     this.engineSub.start();
 
-    // Drift tire screech (filtered noise)
     const bufSize = this.ctx.sampleRate;
     const noiseBuf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
     const data = noiseBuf.getChannelData(0);

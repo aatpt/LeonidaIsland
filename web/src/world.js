@@ -1,27 +1,20 @@
 import * as THREE from 'three';
 import { ISLAND_RADIUS, RING_ROAD_RADIUS, PLACES } from './config.js';
+import { createRoadTexture, createBuildingTexture, createWaterTexture, createSidewalkTexture } from './textures.js';
 
-/**
- * Deterministic height function for the entire starter island.
- * Keeps the coastal ring road & main town plateau flat and smooth for 60 FPS driving,
- * with a scenic central mountain hill and gentle sandy beaches!
- */
 export function getTerrainHeight(x, z) {
   const r = Math.hypot(x, z);
   if (r > ISLAND_RADIUS) {
     return -2.5 - Math.min(8, (r - ISLAND_RADIUS) * 0.06);
   }
-  // Smooth coastal plateau at y = 2.0 around the ring road (r between 130 and 315)
   const distToRing = Math.abs(r - RING_ROAD_RADIUS);
   let h = 2.0;
 
-  // Beach slope outside 310m
   if (r > 310) {
     const t = (r - 310) / (ISLAND_RADIUS - 310);
     h = 2.0 * (1 - t * t) - 1.2 * t;
   }
 
-  // Central scenic hill inside r < 140m (keep crossroad corridors smooth)
   const onCrossRoad = Math.abs(x) < 16 || Math.abs(z) < 16;
   if (r < 140 && !onCrossRoad) {
     const hill = Math.cos((r / 140) * (Math.PI / 2));
@@ -30,7 +23,6 @@ export function getTerrainHeight(x, z) {
     h += hill * hill * 16.0 * blend;
   }
 
-  // Subtle natural variation far from roads
   if (distToRing > 22 && !onCrossRoad && r < 310) {
     h += Math.sin(x * 0.03) * Math.cos(z * 0.03) * 0.7;
   }
@@ -39,7 +31,7 @@ export function getTerrainHeight(x, z) {
 }
 
 export function buildIslandWorld(scene) {
-  const colliders = []; // { x, z, hw, hd } AABB building colliders
+  const colliders = [];
   const streetLights = [];
   const roadWaypoints = [];
   const cashStashes = [];
@@ -60,14 +52,14 @@ export function buildIslandWorld(scene) {
 
     const r = Math.hypot(vx, vz);
     if (vy < 0.2) {
-      colors.push(0.08, 0.25, 0.36); // Seabed
+      colors.push(0.08, 0.25, 0.36);
     } else if (r > 305 || vy < 1.35) {
-      colors.push(0.92, 0.84, 0.64); // Warm tropical beach sand
+      colors.push(0.92, 0.84, 0.64);
     } else if (vy > 11.5) {
-      colors.push(0.45, 0.48, 0.44); // Rocky hilltop
+      colors.push(0.45, 0.48, 0.44);
     } else {
       const v = 0.44 + Math.sin(vx * 0.05) * 0.05;
-      colors.push(0.2, v, 0.2); // Lush tropical grass
+      colors.push(0.2, v, 0.2);
     }
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -80,24 +72,42 @@ export function buildIslandWorld(scene) {
   terrain.receiveShadow = true;
   scene.add(terrain);
 
-  // 2. TROPICAL OCEAN PLANE
+  // 2. ANIMATED TEXTURED OCEAN
+  const waterTex = createWaterTexture();
   const oceanGeo = new THREE.PlaneGeometry(2400, 2400);
   oceanGeo.rotateX(-Math.PI / 2);
   const oceanMat = new THREE.MeshStandardMaterial({
-    color: 0x0e7490,
-    roughness: 0.16,
+    map: waterTex,
+    roughness: 0.14,
     metalness: 0.65,
     transparent: true,
-    opacity: 0.88
+    opacity: 0.9
   });
   const ocean = new THREE.Mesh(oceanGeo, oceanMat);
   ocean.position.y = 0.45;
   scene.add(ocean);
 
-  // 3. COASTAL RING HIGHWAY + CROSS ISLAND AVENUES
-  const roadMat = new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.72, metalness: 0.08 });
-  const lineMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
-  const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 });
+  // 3. TEXTURED ASPHALT ROADS
+  const roadTex = createRoadTexture();
+  const roadMat = new THREE.MeshStandardMaterial({
+    map: roadTex,
+    roughness: 0.62,
+    metalness: 0.12
+  });
+
+  const roadLongTex = roadTex.clone();
+  roadLongTex.needsUpdate = true;
+  roadLongTex.repeat.set(1, 24);
+  const roadLongMat = new THREE.MeshStandardMaterial({
+    map: roadLongTex,
+    roughness: 0.62,
+    metalness: 0.12
+  });
+
+  const sidewalkMat = new THREE.MeshStandardMaterial({
+    map: createSidewalkTexture(),
+    roughness: 0.85
+  });
 
   const ringCount = 96;
   for (let i = 0; i < ringCount; i++) {
@@ -107,7 +117,7 @@ export function buildIslandWorld(scene) {
     const p2 = new THREE.Vector3(Math.sin(a2) * RING_ROAD_RADIUS, 2.08, Math.cos(a2) * RING_ROAD_RADIUS);
     roadWaypoints.push(p1.clone());
 
-    const segLen = p1.distanceTo(p2) + 0.8;
+    const segLen = p1.distanceTo(p2) + 0.9;
     const mid = p1.clone().add(p2).multiplyScalar(0.5);
 
     const roadSeg = new THREE.Mesh(new THREE.BoxGeometry(14, 0.16, segLen), roadMat);
@@ -116,14 +126,6 @@ export function buildIslandWorld(scene) {
     roadSeg.receiveShadow = true;
     scene.add(roadSeg);
 
-    if (i % 2 === 0) {
-      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.18, segLen * 0.55), lineMat);
-      dash.position.copy(mid);
-      dash.lookAt(p2);
-      scene.add(dash);
-    }
-
-    // Streetlight every 6 segments
     if (i % 6 === 0) {
       const lx = Math.sin(a1) * (RING_ROAD_RADIUS - 8.5);
       const lz = Math.cos(a1) * (RING_ROAD_RADIUS - 8.5);
@@ -131,60 +133,57 @@ export function buildIslandWorld(scene) {
     }
   }
 
-  // East-West & North-South Town Avenues
-  const aveNS = new THREE.Mesh(new THREE.BoxGeometry(12, 0.16, RING_ROAD_RADIUS * 2), roadMat);
+  const aveNS = new THREE.Mesh(new THREE.BoxGeometry(12, 0.16, RING_ROAD_RADIUS * 2), roadLongMat);
   aveNS.position.set(0, 2.09, 0);
   aveNS.receiveShadow = true;
   scene.add(aveNS);
 
-  const aveEW = new THREE.Mesh(new THREE.BoxGeometry(RING_ROAD_RADIUS * 2, 0.16, 12), roadMat);
+  const aveEW = new THREE.Mesh(new THREE.BoxGeometry(12, 0.16, RING_ROAD_RADIUS * 2), roadLongMat);
+  aveEW.rotation.y = Math.PI / 2;
   aveEW.position.set(0, 2.09, 0);
   aveEW.receiveShadow = true;
   scene.add(aveEW);
 
-  // Sidewalk plazas around Town & Shops
   const plaza = new THREE.Mesh(new THREE.BoxGeometry(46, 0.12, 46), sidewalkMat);
   plaza.position.set(0, 2.04, 0);
   plaza.receiveShadow = true;
   scene.add(plaza);
 
-  // 4. SIGNATURE LANDMARKS (Lucia's House, Boutique, Verona Car Dealership, Harbor, Lighthouse)
-  function addBuilding(x, z, w, h, d, bodyColor, accentColor, labelNeon = null) {
+  // 4. TEXTURED VICE BUILDINGS & LANDMARKS
+  const texCache = {};
+  function getFacadeMat(hexStr, winHex) {
+    const key = `${hexStr}_${winHex}`;
+    if (!texCache[key]) {
+      texCache[key] = new THREE.MeshStandardMaterial({
+        map: createBuildingTexture(hexStr, winHex),
+        roughness: 0.6
+      });
+    }
+    return texCache[key];
+  }
+
+  function addBuilding(x, z, w, h, d, bodyHex, accentColor, labelNeon = null, winHex = '#7dd3fc') {
     const gy = getTerrainHeight(x, z);
     const bGroup = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(w, h, d),
-      new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.65 })
-    );
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), getFacadeMat(bodyHex, winHex));
     body.position.y = h * 0.5;
     body.castShadow = true;
     body.receiveShadow = true;
     bGroup.add(body);
 
     const roof = new THREE.Mesh(
-      new THREE.BoxGeometry(w + 0.8, 0.6, d + 0.8),
-      new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.7 })
+      new THREE.BoxGeometry(w + 0.8, 0.65, d + 0.8),
+      new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.65 })
     );
-    roof.position.y = h + 0.3;
+    roof.position.y = h + 0.32;
     bGroup.add(roof);
-
-    // Glowing windows strip
-    const winMat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x38bdf8,
-      emissiveIntensity: 0.35,
-      roughness: 0.2
-    });
-    const win = new THREE.Mesh(new THREE.BoxGeometry(w * 0.76, h * 0.32, d + 0.14), winMat);
-    win.position.y = h * 0.55;
-    bGroup.add(win);
 
     if (labelNeon) {
       const sign = new THREE.Mesh(
-        new THREE.BoxGeometry(w * 0.7, 1.2, 0.3),
+        new THREE.BoxGeometry(w * 0.72, 1.15, 0.32),
         new THREE.MeshBasicMaterial({ color: labelNeon })
       );
-      sign.position.set(0, h - 0.8, d * 0.5 + 0.2);
+      sign.position.set(0, h - 0.8, d * 0.5 + 0.22);
       bGroup.add(sign);
     }
 
@@ -193,20 +192,20 @@ export function buildIslandWorld(scene) {
     colliders.push({ x, z, hw: w * 0.5 + 0.7, hd: d * 0.5 + 0.7 });
   }
 
-  // Lucia's Villa / Safehouse (Home)
-  addBuilding(PLACES.home.x, PLACES.home.z - 12, 16, 7.5, 12, 0xf8fafc, 0xec4899, 0x00e5ff);
+  // Lucia's Villa / Safehouse
+  addBuilding(PLACES.home.x, PLACES.home.z - 12, 16, 7.5, 12, '#f8fafc', 0xec4899, 0x00e5ff, '#fde68a');
   addMarkerRing(scene, PLACES.home.x, PLACES.home.z, 0x10b981);
 
-  // Lucia's Clothing Boutique
-  addBuilding(PLACES.boutique.x + 12, PLACES.boutique.z, 15, 7, 14, 0xfdf2f8, 0xdb2777, 0xff56a5);
+  // Lucia's Boutique
+  addBuilding(PLACES.boutique.x + 12, PLACES.boutique.z, 15, 7, 14, '#fce7f3', 0xdb2777, 0xff56a5, '#f9a8d4');
   addMarkerRing(scene, PLACES.boutique.x, PLACES.boutique.z, 0xec4899);
 
-  // Verona Car Dealership Showroom
-  addBuilding(PLACES.dealer.x - 14, PLACES.dealer.z, 22, 8.5, 16, 0x1e293b, 0x38bdf8, 0x38bdf8);
+  // Verona Car Dealership
+  addBuilding(PLACES.dealer.x - 14, PLACES.dealer.z, 22, 8.5, 16, '#1e293b', 0x38bdf8, 0x38bdf8, '#38bdf8');
   addMarkerRing(scene, PLACES.dealer.x, PLACES.dealer.z, 0x38bdf8);
 
-  // Harbor Pier & Warehouse
-  addBuilding(PLACES.harbor.x + 18, PLACES.harbor.z, 18, 8, 12, 0x475569, 0xf59e0b, 0xfbbf24);
+  // Harbor Warehouse + Pier
+  addBuilding(PLACES.harbor.x + 18, PLACES.harbor.z, 18, 8, 12, '#475569', 0xf59e0b, 0xfbbf24, '#fef08a');
   const pier = new THREE.Mesh(
     new THREE.BoxGeometry(36, 0.8, 12),
     new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 })
@@ -214,10 +213,10 @@ export function buildIslandWorld(scene) {
   pier.position.set(PLACES.harbor.x + 42, 1.4, PLACES.harbor.z);
   scene.add(pier);
 
-  // Industrial Warehouse (Heist target)
-  addBuilding(PLACES.industrial.x - 15, PLACES.industrial.z, 20, 9, 14, 0x334155, 0xef4444, 0xf97316);
+  // Industrial Warehouse
+  addBuilding(PLACES.industrial.x - 15, PLACES.industrial.z, 20, 9, 14, '#334155', 0xef4444, 0xf97316, '#fed7aa');
 
-  // Iconic Island Lighthouse
+  // Lighthouse
   const lhX = PLACES.lighthouse.x;
   const lhZ = PLACES.lighthouse.z + 22;
   const lhTower = new THREE.Mesh(
@@ -235,8 +234,8 @@ export function buildIslandWorld(scene) {
   scene.add(lhBeacon);
   colliders.push({ x: lhX, z: lhZ, hw: 4.5, hd: 4.5 });
 
-  // Town Buildings (Vice-pastel colorful city blocks)
-  const viceColors = [0xfef3c7, 0xe0f2fe, 0xfce7f3, 0xd1fae5, 0xe2e8f0, 0xede9fe];
+  // Pastel Vice Town Blocks
+  const viceColors = ['#fef3c7', '#e0f2fe', '#fce7f3', '#d1fae5', '#e2e8f0', '#ede9fe'];
   const roofColors = [0x0ea5e9, 0xec4899, 0xf59e0b, 0x10b981, 0x6366f1];
   const townCoords = [
     [135, -180], [160, -165], [115, -145], [165, -85], [195, -55],
@@ -251,9 +250,9 @@ export function buildIslandWorld(scene) {
     addBuilding(bx, bz, w, h, d, viceColors[i % viceColors.length], roofColors[i % roofColors.length]);
   });
 
-  // 5. TROPICAL PALM TREES (Instanced-friendly simple groups)
+  // 5. PALM TREES
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7c5335, roughness: 0.9 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.82 });
   const trunkGeo = new THREE.CylinderGeometry(0.22, 0.36, 7.5, 6);
   const frondGeo = new THREE.ConeGeometry(2.6, 1.4, 5);
 
@@ -286,7 +285,7 @@ export function buildIslandWorld(scene) {
     scene.add(palm);
   }
 
-  // 6. HIDDEN CASH STASHES AROUND THE ISLAND (+$500 each!)
+  // 6. CASH STASHES
   const stashPoints = [
     [295, -45], [-290, 45], [0, 290], [120, 120],
     [-110, -110], [220, -195], [-210, 195], [10, 18]
@@ -304,7 +303,7 @@ export function buildIslandWorld(scene) {
     cashStashes.push({ id: `cash_${idx}`, x: sx, z: sz, mesh: m, collected: false });
   });
 
-  return { ocean, colliders, streetLights, roadWaypoints, cashStashes, lhBeacon };
+  return { ocean, waterTex, roadMat, roadLongMat, colliders, streetLights, roadWaypoints, cashStashes, lhBeacon };
 }
 
 function addStreetLamp(scene, x, z, y) {

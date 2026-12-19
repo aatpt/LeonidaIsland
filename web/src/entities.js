@@ -13,7 +13,6 @@ export class WorldPopulation {
   }
 
   rebuild(densityLevel) {
-    // Clear existing
     this.traffic.forEach(t => this.scene.remove(t.mesh));
     this.pedestrians.forEach(p => this.scene.remove(p.mesh));
     this.traffic = [];
@@ -21,10 +20,8 @@ export class WorldPopulation {
 
     const carCount = densityLevel === 'low' ? 6 : (densityLevel === 'high' ? 18 : 11);
     const pedCount = densityLevel === 'low' ? 10 : (densityLevel === 'high' ? 32 : 20);
-
     const npcColors = ['#e11d48', '#2563eb', '#f59e0b', '#10b981', '#8b5cf6', '#f8fafc', '#475569'];
 
-    // Spawn AI Traffic on Ring Road (outer & inner lanes)
     for (let i = 0; i < carCount; i++) {
       const spec = CARS_CATALOG[i % CARS_CATALOG.length];
       const mesh = createCarMesh(spec, npcColors[i % npcColors.length], false);
@@ -46,7 +43,6 @@ export class WorldPopulation {
       });
     }
 
-    // Spawn AI Pedestrians walking around town sidewalks & coastal promenade
     const pedTops = [0x38bdf8, 0xf472b6, 0xfbbf24, 0x34d399, 0xa78bfa, 0xfb7185, 0xf8fafc];
     const pedPants = [0x1e293b, 0x1d4ed8, 0x3f3f46, 0x713f12];
     const hairColors = [0x1c1917, 0x451a03, 0x92400e, 0x111827];
@@ -95,7 +91,6 @@ export class WorldPopulation {
   update(dt, elapsed, playerPos, wantedLevel, isNight) {
     const n = this.roadWaypoints.length;
 
-    // Update AI Traffic
     for (const car of this.traffic) {
       const targetIdx = (car.wpIdx + car.dir + n) % n;
       const wp = this.roadWaypoints[targetIdx];
@@ -107,7 +102,6 @@ export class WorldPopulation {
       const dz = tz - car.mesh.position.z;
       const dist = Math.hypot(dx, dz);
 
-      // Slow down if very close to player
       const pDist = Math.hypot(playerPos.x - car.mesh.position.x, playerPos.z - car.mesh.position.z);
       const curSpeed = pDist < 10 ? 0 : (pDist < 18 ? car.speed * 0.4 : car.speed);
 
@@ -125,7 +119,6 @@ export class WorldPopulation {
       }
     }
 
-    // Update Pedestrians
     for (const ped of this.pedestrians) {
       const angStep = (ped.speed / ped.radius) * dt * ped.dir;
       ped.angle += angStep;
@@ -138,7 +131,6 @@ export class WorldPopulation {
       animateCharacter(ped.mesh, elapsed + ped.phase, 0.75);
     }
 
-    // Update Police Car Pursuit
     this.ensurePolice(wantedLevel > 0, playerPos);
     if (this.policeCar) {
       const pm = this.policeCar.mesh;
@@ -153,7 +145,6 @@ export class WorldPopulation {
         pm.rotation.y = Math.atan2(dx, dz);
         pm.userData.wheels.forEach(w => { w.rotation.x += chaseSpd * dt; });
       }
-      // Flash siren lights
       const flash = Math.floor(elapsed * 8) % 2 === 0;
       if (pm.userData.redLight) pm.userData.redLight.visible = flash;
       if (pm.userData.blueLight) pm.userData.blueLight.visible = !flash;

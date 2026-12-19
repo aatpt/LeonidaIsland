@@ -31,18 +31,18 @@ html, body {
   position: fixed;
   inset: 0;
   z-index: 200;
-  background: radial-gradient(circle at 30% 20%, #3b0d52 0%, #120826 48%, #070410 100%);
+  background: radial-gradient(circle at 30% 20%, rgba(59, 13, 82, 0.85) 0%, rgba(18, 8, 38, 0.72) 55%, rgba(7, 4, 16, 0.88) 100%);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .splash-card {
   text-align: center;
-  padding: 28px 36px;
+  padding: 24px 32px;
   border-radius: 22px;
-  background: rgba(14, 12, 34, 0.8);
-  border: 1.5px solid rgba(255, 86, 165, 0.45);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+  background: rgba(14, 12, 34, 0.86);
+  border: 1.5px solid rgba(255, 86, 165, 0.5);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75);
   max-width: 520px;
   width: 88%;
 }
@@ -56,40 +56,53 @@ html, body {
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 1px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 .splash-card h1 {
-  font-size: 38px;
+  font-size: 36px;
   font-weight: 900;
   letter-spacing: 2px;
   color: #ffffff;
   text-shadow: 0 0 24px rgba(255, 86, 165, 0.6);
 }
 .splash-card h1 span { color: #ff56a5; }
-.splash-card p { color: #cbd5e1; font-size: 13px; margin: 10px 0 18px; }
+.splash-card p { color: #cbd5e1; font-size: 13px; margin: 8px 0 14px; }
 .splash-progress {
   width: 100%;
   height: 8px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.12);
   overflow: hidden;
-  margin-bottom: 16px;
+  margin-bottom: 10px;
+  direction: ltr;
 }
 .splash-bar {
-  width: 10%;
+  width: 15%;
   height: 100%;
   background: linear-gradient(90deg, #00e5ff, #ff56a5);
   transition: width 0.25s;
 }
+.splash-status { font-size: 12px; color: #93c5fd; margin-bottom: 12px; }
+.splash-error {
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid #ef4444;
+  color: #fecaca;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  margin-bottom: 12px;
+  direction: ltr;
+  word-break: break-word;
+}
 .btn-play {
-  padding: 12px 34px;
+  padding: 12px 36px;
   border-radius: 14px;
   border: none;
   font-size: 17px;
   font-weight: 900;
   color: #fff;
   background: linear-gradient(135deg, #ec4899, #8b5cf6);
-  box-shadow: 0 8px 25px rgba(236, 72, 153, 0.45);
+  box-shadow: 0 8px 25px rgba(236, 72, 153, 0.5);
   cursor: pointer;
 }
 
@@ -101,6 +114,13 @@ html, body {
   pointer-events: none;
 }
 
+.cam-drag-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  z-index: 1;
+}
+
 /* Top Left: Minimap + Zone */
 .hud-top-left {
   position: absolute;
@@ -110,6 +130,7 @@ html, body {
   align-items: center;
   gap: 10px;
   direction: ltr;
+  z-index: 5;
 }
 .minimap-wrap {
   position: relative;
@@ -157,6 +178,7 @@ html, body {
   text-align: center;
   max-width: 38vw;
   backdrop-filter: blur(8px);
+  z-index: 5;
 }
 .mission-tag { font-size: 10px; font-weight: 900; color: #fbbf24; }
 .mission-text { font-size: 12px; font-weight: 700; color: #ffffff; margin-top: 1px; }
@@ -171,6 +193,7 @@ html, body {
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
+  z-index: 6;
 }
 .stats-pill {
   background: rgba(10, 16, 36, 0.78);
@@ -211,7 +234,7 @@ html, body {
   height: 38px;
   border-radius: 11px;
   border: 1px solid rgba(56, 189, 248, 0.4);
-  background: rgba(10, 16, 36, 0.78);
+  background: rgba(10, 16, 36, 0.8);
   color: #fff;
   font-size: 16px;
   cursor: pointer;
@@ -228,6 +251,7 @@ html, body {
   left: 50%;
   transform: translateX(-50%);
   pointer-events: auto;
+  z-index: 8;
   padding: 10px 22px;
   border-radius: 999px;
   border: 2px solid #fbbf24;
@@ -246,6 +270,7 @@ html, body {
   top: 76px;
   left: 50%;
   transform: translateX(-50%);
+  z-index: 9;
   background: rgba(16, 185, 129, 0.94);
   color: #022c22;
   font-weight: 900;
@@ -262,6 +287,7 @@ html, body {
   left: 20px;
   pointer-events: auto;
   direction: ltr;
+  z-index: 7;
 }
 .joystick-zone {
   width: 124px;
@@ -291,10 +317,7 @@ html, body {
   transform: translate(0px, 0px);
 }
 
-.steer-pad {
-  display: flex;
-  gap: 14px;
-}
+.steer-pad { display: flex; gap: 14px; }
 .steer-btn {
   width: 68px;
   height: 68px;
@@ -305,10 +328,7 @@ html, body {
   font-size: 24px;
   font-weight: 900;
 }
-.steer-btn.active, .steer-btn:active {
-  background: rgba(56, 189, 248, 0.45);
-  transform: scale(0.94);
-}
+.steer-btn.active, .steer-btn:active { background: rgba(56, 189, 248, 0.45); transform: scale(0.94); }
 
 /* Bottom Center Speedometer */
 .speedo-box {
@@ -316,6 +336,7 @@ html, body {
   bottom: 14px;
   left: 50%;
   transform: translateX(-50%);
+  z-index: 5;
   background: rgba(10, 16, 36, 0.78);
   border: 1px solid rgba(56, 189, 248, 0.4);
   border-radius: 16px;
@@ -324,40 +345,11 @@ html, body {
   text-align: center;
   backdrop-filter: blur(8px);
 }
-.speed-num {
-  font-size: 28px;
-  font-weight: 900;
-  color: #38bdf8;
-  line-height: 1.05;
-}
-.speed-meta {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: #94a3b8;
-}
-.gear-pill {
-  padding: 1px 6px;
-  border-radius: 6px;
-  background: rgba(16, 185, 129, 0.2);
-  color: #34d399;
-  font-weight: 800;
-}
-.nitro-bar-bg {
-  width: 100%;
-  height: 5px;
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
-  overflow: hidden;
-  margin-top: 4px;
-}
-.nitro-bar-fill {
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, #f97316, #facc15);
-}
+.speed-num { font-size: 28px; font-weight: 900; color: #38bdf8; line-height: 1.05; }
+.speed-meta { display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 11px; color: #94a3b8; }
+.gear-pill { padding: 1px 6px; border-radius: 6px; background: rgba(16, 185, 129, 0.2); color: #34d399; font-weight: 800; }
+.nitro-bar-bg { width: 100%; height: 5px; background: rgba(255, 255, 255, 0.12); border-radius: 999px; overflow: hidden; margin-top: 4px; }
+.nitro-bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #f97316, #facc15); }
 
 /* Bottom Right Controls */
 .controls-right {
@@ -369,12 +361,9 @@ html, body {
   gap: 10px;
   pointer-events: auto;
   direction: ltr;
+  z-index: 7;
 }
-.right-cluster {
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
-}
+.right-cluster { display: flex; align-items: flex-end; gap: 10px; }
 .action-round {
   width: 62px;
   height: 62px;
@@ -394,11 +383,7 @@ html, body {
 .btn-car { border-color: #fbbf24; background: rgba(120, 53, 15, 0.85); }
 .btn-sprint { border-color: #10b981; }
 
-.car-aux-col {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
+.car-aux-col { display: flex; flex-direction: column; gap: 6px; }
 .mini-round {
   width: 48px;
   height: 44px;
@@ -476,11 +461,7 @@ html, body {
   font-weight: 900;
   cursor: pointer;
 }
-.grid-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .field label { display: block; font-size: 11px; color: #93c5fd; margin-bottom: 4px; font-weight: 700; }
 .field select {
   width: 100%;
@@ -521,17 +502,8 @@ html, body {
 .btn-accent { background: linear-gradient(135deg, #ec4899, #8b5cf6); }
 .btn-danger { background: linear-gradient(135deg, #be123c, #e11d48); }
 
-.home-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-.cards-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
+.home-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.cards-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .item-card {
   background: rgba(15, 28, 58, 0.85);
   border: 1.5px solid rgba(148, 163, 184, 0.28);
@@ -559,21 +531,9 @@ html, body {
 }
 .item-card.owned button { background: #059669; }
 
-.paint-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
-  font-size: 12px;
-}
+.paint-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 12px; }
 .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
-.swatch {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 2px solid #fff;
-  cursor: pointer;
-}
+.swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
 
 .mission-list { display: flex; flex-direction: column; gap: 7px; }
 .mission-item {

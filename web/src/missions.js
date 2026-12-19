@@ -11,7 +11,6 @@ export class MissionManager {
     this.timer = 0;
     this.currentTarget = null;
 
-    // 3D Glowing Yellow Waypoint Pillar
     const beaconGeo = new THREE.CylinderGeometry(2.6, 2.6, 38, 16, 1, true);
     const beaconMat = new THREE.MeshBasicMaterial({
       color: 0xfbbf24,
@@ -80,12 +79,10 @@ export class MissionManager {
       };
     }
 
-    // Pulse beacon
     this.beacon.rotation.y = elapsed * 1.5;
     const s = 1 + Math.sin(elapsed * 5) * 0.08;
     this.ring.scale.set(s, s, 1);
 
-    // Timer check
     if (this.timer > 0) {
       this.timer -= dt;
       if (this.timer <= 0) {
@@ -117,11 +114,7 @@ export class MissionManager {
       text = 'الشرطة تلاحقك! ارجع بسرعة لبيت لوسيا لتسليم الحقيبة!';
     }
 
-    return {
-      tag: this.active.title,
-      text,
-      meta: extra
-    };
+    return { tag: this.active.title, text, meta: extra };
   }
 
   handleReached() {
@@ -145,7 +138,6 @@ export class MissionManager {
       return;
     }
 
-    // Complete Mission!
     const finished = m;
     this.active = null;
     this.clearTarget();

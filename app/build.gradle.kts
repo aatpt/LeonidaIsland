@@ -11,17 +11,13 @@ android {
         applicationId = "com.leonida.island"
         minSdk = 21
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0-Island"
+        versionCode = 2
+        versionName = "1.1-Island"
     }
 
     buildTypes {
-        release {
-            isMinifyEnabled = false
-        }
-        debug {
-            isMinifyEnabled = false
-        }
+        release { isMinifyEnabled = false }
+        debug { isMinifyEnabled = false }
     }
 
     compileOptions {

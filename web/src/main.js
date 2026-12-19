@@ -9,7 +9,6 @@ import { buildIslandWorld, getTerrainHeight } from './world.js';
 import { WorldPopulation } from './entities.js';
 import { MissionManager } from './missions.js';
 
-// ---------- SAVE / PROFILE STATE ----------
 const SAVE_KEY = 'leonida_island_gta_v1';
 
 function defaultSave() {
@@ -60,7 +59,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 1.12;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x7cc4fa);
@@ -68,11 +67,10 @@ scene.fog = new THREE.Fog(0x7cc4fa, 120, 420);
 
 const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.2, 420);
 
-// Lighting
-const hemiLight = new THREE.HemisphereLight(0xcbe8ff, 0x2d4a2d, 0.85);
+const hemiLight = new THREE.HemisphereLight(0xcbe8ff, 0x2d4a2d, 0.9);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff5e4, 1.55);
+const sunLight = new THREE.DirectionalLight(0xfff5e4, 1.6);
 sunLight.position.set(-140, 210, 120);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(1024, 1024);
@@ -128,24 +126,23 @@ const game = {
   started: false,
   paused: false,
   inCar: false,
-  cameraMode: 0, // 0: Chase, 1: Close/Hood, 2: Wide
+  cameraMode: 0,
+  camYawOffset: 0,
+  camPitchOffset: 0,
   wanted: 0,
   health: 100,
   nitro: 100,
 
-  // On-foot physics
   footPos: luciaMesh.position.clone(),
   footRot: 0,
   footVelY: 0,
   grounded: true,
 
-  // Car physics
   carPos: new THREE.Vector3(PLACES.home.x - 10, 2.08, PLACES.home.z + 4),
   carRot: Math.PI * 0.5,
-  carSpeed: 0, // m/s
+  carSpeed: 0,
   steerAngle: 0,
 
-  // Inputs
   joyX: 0,
   joyY: 0,
   keys: { up: false, down: false, left: false, right: false, drift: false, nitro: false, sprint: false },
@@ -191,13 +188,12 @@ const missionMgr = new MissionManager(scene, {
   }
 });
 
-// Auto-start first uncompleted story mission
 const firstPending = MISSIONS.find(m => m.type !== 'repeatable_delivery' && !save.completedMissions.includes(m.id));
 if (firstPending) {
   missionMgr.startMission(firstPending.id);
 }
 
-// ---------- SETTINGS & GRAPHICS APPLICATION ----------
+// ---------- SETTINGS & GRAPHICS ----------
 function applyGraphicsSettings() {
   const st = save.settings;
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio * parseFloat(st.res)));
@@ -227,7 +223,7 @@ function applyGraphicsSettings() {
     sunLight.color.setHex(0xff9e64);
     sunLight.intensity = 1.35;
     hemiLight.color.setHex(0xffb4a2);
-    hemiLight.intensity = 0.7;
+    hemiLight.intensity = 0.72;
     document.getElementById('clockText').textContent = '🌇 18:45 • غروب فايس';
   } else if (isNight) {
     skyHex = 0x0b1026;
@@ -238,9 +234,9 @@ function applyGraphicsSettings() {
     document.getElementById('clockText').textContent = '🌙 23:15 • ليل نيون';
   } else {
     sunLight.color.setHex(0xfff5e4);
-    sunLight.intensity = 1.55;
+    sunLight.intensity = 1.6;
     hemiLight.color.setHex(0xcbe8ff);
-    hemiLight.intensity = 0.85;
+    hemiLight.intensity = 0.9;
     document.getElementById('clockText').textContent = '☀️ 11:20 • مشمس';
   }
 
@@ -249,13 +245,13 @@ function applyGraphicsSettings() {
 
   const rainy = st.weather === 'rain';
   rainPoints.visible = rainy;
+  world.roadMat.roughness = rainy ? 0.16 : 0.62;
+  world.roadLongMat.roughness = rainy ? 0.16 : 0.62;
   if (rainy) {
     document.getElementById('clockText').textContent += ' 🌧';
   }
 
-  world.streetLights.forEach(b => {
-    b.visible = isNight || isSunset;
-  });
+  world.streetLights.forEach(b => { b.visible = isNight || isSunset; });
   if (playerCarMesh?.userData?.beamMat) {
     playerCarMesh.userData.beamMat.opacity = (isNight || isSunset) ? 0.22 : 0;
   }
@@ -264,7 +260,6 @@ function applyGraphicsSettings() {
   persistSave();
 }
 
-// Sync settings UI controls
 function hydrateSettingsUI() {
   document.getElementById('optRes').value = String(save.settings.res);
   document.getElementById('optShadows').value = save.settings.shadows;
@@ -300,9 +295,7 @@ function updateMoneyUI() {
   document.getElementById('moneyDisplay').textContent = '$' + save.money.toLocaleString();
 }
 function updateWantedUI() {
-  const filled = '★'.repeat(game.wanted);
-  const empty = '☆'.repeat(5 - game.wanted);
-  document.getElementById('wantedStars').textContent = filled + empty;
+  document.getElementById('wantedStars').textContent = '★'.repeat(game.wanted) + '☆'.repeat(5 - game.wanted);
 }
 function updateHealthUI() {
   document.getElementById('healthFill').style.width = `${Math.max(0, Math.min(100, game.health))}%`;
@@ -346,11 +339,8 @@ window.togglePauseMenu = () => {
   if (open) closeAllModals();
   else openModal('settingsModal');
 };
-window.onGamePause = () => {
-  sound.setMuted(true);
-};
+window.onGamePause = () => { sound.setMuted(true); };
 
-// Wardrobe Modal (Lucia's Clothes & Home)
 function openWardrobe() {
   const grid = document.getElementById('outfitGrid');
   grid.innerHTML = '';
@@ -404,7 +394,6 @@ document.getElementById('btnHomeSave').addEventListener('click', () => {
   showToast('💾 تم حفظ التقدم والأموال والسيارات بنجاح');
 });
 
-// Car Dealership & Garage Modal
 function openDealership() {
   const sw = document.getElementById('paintSwatches');
   sw.innerHTML = '';
@@ -414,9 +403,7 @@ function openDealership() {
     dot.style.background = hex;
     dot.addEventListener('click', () => {
       save.carColors[playerCarSpec.id] = hex;
-      if (playerCarMesh?.userData?.paintMat) {
-        playerCarMesh.userData.paintMat.color.set(hex);
-      }
+      if (playerCarMesh?.userData?.paintMat) playerCarMesh.userData.paintMat.color.set(hex);
       persistSave();
       showToast('🎨 تم تغيير لون سيارتك!');
     });
@@ -453,7 +440,6 @@ function openDealership() {
   openModal('dealerModal');
 }
 
-// Phone Modal (Missions & Quick Services)
 function openPhone() {
   const list = document.getElementById('missionList');
   list.innerHTML = '';
@@ -503,11 +489,12 @@ document.getElementById('btnResetSave').addEventListener('click', () => {
   location.reload();
 });
 
-// Top HUD buttons
 document.getElementById('btnPhone').addEventListener('click', openPhone);
 document.getElementById('btnSettings').addEventListener('click', () => openModal('settingsModal'));
 document.getElementById('btnCam').addEventListener('click', () => {
   game.cameraMode = (game.cameraMode + 1) % 3;
+  game.camYawOffset = 0;
+  game.camPitchOffset = 0;
   const names = ['كاميرا خلفية', 'كاميرا قريبة (كبوت)', 'كاميرا سينمائية واسعة'];
   showToast(`🎥 ${names[game.cameraMode]}`);
 });
@@ -517,9 +504,9 @@ document.getElementById('btnSound').addEventListener('click', () => {
   document.getElementById('btnSound').textContent = sound.muted ? '🔇' : '🔊';
 });
 
-// Enter / Exit Vehicle
 function toggleEnterExit() {
   sound.init();
+  game.camYawOffset = 0;
   if (game.inCar) {
     game.inCar = false;
     game.carSpeed *= 0.2;
@@ -539,11 +526,41 @@ function toggleEnterExit() {
 }
 document.getElementById('btnEnterExit').addEventListener('click', toggleEnterExit);
 
-// Context Button
 document.getElementById('contextBtn').addEventListener('click', () => {
   if (game.contextAction === 'home' || game.contextAction === 'boutique') openWardrobe();
   else if (game.contextAction === 'dealer') openDealership();
 });
+
+// ---------- TOUCH DRAG CAMERA ROTATION ----------
+const camLayer = document.getElementById('camDragLayer');
+let camTouchId = null;
+let lastCamX = 0, lastCamY = 0;
+
+camLayer.addEventListener('touchstart', e => {
+  if (camTouchId !== null) return;
+  const t = e.changedTouches[0];
+  camTouchId = t.identifier;
+  lastCamX = t.clientX;
+  lastCamY = t.clientY;
+}, { passive: true });
+
+camLayer.addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === camTouchId) {
+      const dx = t.clientX - lastCamX;
+      const dy = t.clientY - lastCamY;
+      lastCamX = t.clientX;
+      lastCamY = t.clientY;
+      game.camYawOffset -= dx * 0.0065;
+      game.camPitchOffset = Math.max(-0.4, Math.min(0.9, game.camPitchOffset + dy * 0.004));
+    }
+  }
+}, { passive: true });
+
+camLayer.addEventListener('touchend', e => {
+  for (const t of e.changedTouches) if (t.identifier === camTouchId) camTouchId = null;
+});
+camLayer.addEventListener('touchcancel', () => { camTouchId = null; });
 
 // ---------- TOUCH & KEYBOARD CONTROLS ----------
 function bindHold(elId, keyName) {
@@ -575,7 +592,7 @@ document.getElementById('btnJump').addEventListener('click', () => {
   if (!game.inCar && game.grounded) { game.footVelY = 7.2; game.grounded = false; }
 });
 
-// Virtual Thumb Joystick (On-Foot)
+// Virtual Joystick
 const joyBase = document.getElementById('joyBase');
 const joyKnob = document.getElementById('joyKnob');
 let joyTouchId = null;
@@ -610,9 +627,7 @@ joyBase.addEventListener('touchstart', e => {
 
 joyBase.addEventListener('touchmove', e => {
   e.preventDefault();
-  for (const t of e.changedTouches) {
-    if (t.identifier === joyTouchId) handleJoyMove(t.clientX, t.clientY);
-  }
+  for (const t of e.changedTouches) if (t.identifier === joyTouchId) handleJoyMove(t.clientX, t.clientY);
 }, { passive: false });
 
 joyBase.addEventListener('touchend', e => {
@@ -620,7 +635,6 @@ joyBase.addEventListener('touchend', e => {
 });
 joyBase.addEventListener('touchcancel', resetJoy);
 
-// Keyboard support (for PC / Bluetooth Keyboard / TV Box testing)
 window.addEventListener('keydown', e => {
   sound.init();
   const k = e.key.toLowerCase();
@@ -646,7 +660,6 @@ window.addEventListener('keyup', e => {
   if (k === ' ') game.keys.drift = false;
 });
 
-// ---------- COLLISION CHECK ----------
 function resolveBuildingCollision(pos, radius) {
   for (const b of world.colliders) {
     const dx = pos.x - b.x;
@@ -662,7 +675,7 @@ function resolveBuildingCollision(pos, radius) {
   return false;
 }
 
-// ---------- MINIMAP RENDERER ----------
+// ---------- MINIMAP ----------
 const mmCanvas = document.getElementById('minimap');
 const mmCtx = mmCanvas.getContext('2d');
 
@@ -674,20 +687,17 @@ function drawMinimap(playerPos, heading) {
   mmCtx.fillStyle = '#0c3b5e';
   mmCtx.fillRect(0, 0, w, h);
 
-  // Island land circle
   mmCtx.beginPath();
   mmCtx.arc(cx, cy, ISLAND_RADIUS * scale, 0, Math.PI * 2);
   mmCtx.fillStyle = '#1f4d36';
   mmCtx.fill();
 
-  // Ring road
   mmCtx.beginPath();
   mmCtx.arc(cx, cy, RING_ROAD_RADIUS * scale, 0, Math.PI * 2);
   mmCtx.strokeStyle = '#64748b';
   mmCtx.lineWidth = 4;
   mmCtx.stroke();
 
-  // Cross roads
   mmCtx.strokeStyle = '#64748b';
   mmCtx.lineWidth = 3;
   mmCtx.beginPath();
@@ -697,7 +707,6 @@ function drawMinimap(playerPos, heading) {
   mmCtx.lineTo(cx, cy + RING_ROAD_RADIUS * scale);
   mmCtx.stroke();
 
-  // Landmark dots
   const drawBlip = (x, z, color, r = 3.5) => {
     mmCtx.beginPath();
     mmCtx.arc(cx + x * scale, cy + z * scale, r, 0, Math.PI * 2);
@@ -708,18 +717,9 @@ function drawMinimap(playerPos, heading) {
   drawBlip(PLACES.boutique.x, PLACES.boutique.z, '#ec4899', 4);
   drawBlip(PLACES.dealer.x, PLACES.dealer.z, '#38bdf8', 4);
   if (!game.inCar) drawBlip(game.carPos.x, game.carPos.z, '#e2e8f0', 3);
+  if (missionMgr.currentTarget) drawBlip(missionMgr.currentTarget.x, missionMgr.currentTarget.z, '#fbbf24', 5.2);
+  if (population.policeCar) drawBlip(population.policeCar.mesh.position.x, population.policeCar.mesh.position.z, '#ef4444', 4);
 
-  // Mission target pulsing yellow dot
-  if (missionMgr.currentTarget) {
-    drawBlip(missionMgr.currentTarget.x, missionMgr.currentTarget.z, '#fbbf24', 5.2);
-  }
-
-  // Police dot
-  if (population.policeCar) {
-    drawBlip(population.policeCar.mesh.position.x, population.policeCar.mesh.position.z, '#ef4444', 4);
-  }
-
-  // Player arrow
   const px = cx + playerPos.x * scale;
   const py = cy + playerPos.z * scale;
   mmCtx.save();
@@ -744,11 +744,12 @@ let fpsClock = 0;
 function update(dt) {
   elapsed += dt;
 
-  // Animate ocean waves & lighthouse
+  // Animate ocean waves & UV shimmer
   world.ocean.position.y = 0.45 + Math.sin(elapsed * 1.4) * 0.12;
+  world.waterTex.offset.x = (elapsed * 0.03) % 1;
+  world.waterTex.offset.y = (elapsed * 0.02) % 1;
   world.lhBeacon.scale.setScalar(1 + Math.sin(elapsed * 4) * 0.14);
 
-  // Spin cash stashes & check pickup
   const activePos = game.inCar ? game.carPos : game.footPos;
   for (const st of world.cashStashes) {
     if (st.collected) continue;
@@ -765,21 +766,15 @@ function update(dt) {
     }
   }
 
-  if (game.inCar) {
-    updateCarPhysics(dt);
-  } else {
-    updateFootPhysics(dt);
-  }
+  if (game.inCar) updateCarPhysics(dt);
+  else updateFootPhysics(dt);
 
-  // Update AI population
   const isNight = save.settings.timeOfDay === 'night' || save.settings.timeOfDay === 'sunset';
   population.update(dt, elapsed, activePos, game.wanted, isNight);
 
-  // Move directional light shadow frustum with player
   sunLight.position.set(activePos.x - 110, 175, activePos.z + 90);
   sunLight.target.position.copy(activePos);
 
-  // Rain update
   if (rainPoints.visible) {
     rainPoints.position.set(activePos.x, 0, activePos.z);
     const arr = rainPoints.geometry.attributes.position.array;
@@ -790,16 +785,13 @@ function update(dt) {
     rainPoints.geometry.attributes.position.needsUpdate = true;
   }
 
-  // Context proximity prompts (Home, Boutique, Dealership, Enter Car)
   updateProximityUI(activePos);
 
-  // Update Missions
   const mInfo = missionMgr.update(dt, elapsed, activePos);
   document.getElementById('missionTag').textContent = mInfo.tag;
   document.getElementById('missionText').textContent = mInfo.text;
   document.getElementById('missionMeta').textContent = mInfo.meta;
 
-  // Update Zone Name
   const r = Math.hypot(activePos.x, activePos.z);
   let zone = 'طريق الساحل الدائري';
   if (Math.hypot(activePos.x - PLACES.home.x, activePos.z - PLACES.home.z) < 35) zone = 'حي بيت لوسيا';
@@ -825,7 +817,6 @@ function updateFootPhysics(dt) {
   const moveSpeed = game.keys.sprint ? 11.5 : 6.4;
 
   if (mag > 0.12) {
-    // Move relative to camera horizontal forward vector
     const camDir = new THREE.Vector3();
     camera.getWorldDirection(camDir);
     camDir.y = 0;
@@ -847,7 +838,6 @@ function updateFootPhysics(dt) {
     }
   }
 
-  // Keep Lucia on island dry land
   const r = Math.hypot(game.footPos.x, game.footPos.z);
   if (r > ISLAND_RADIUS - 20) {
     game.footPos.x *= (ISLAND_RADIUS - 20) / r;
@@ -855,7 +845,6 @@ function updateFootPhysics(dt) {
   }
   resolveBuildingCollision(game.footPos, 0.55);
 
-  // Gravity & jump
   const groundY = getTerrainHeight(game.footPos.x, game.footPos.z);
   game.footVelY -= 19.5 * dt;
   game.footPos.y += game.footVelY * dt;
@@ -892,9 +881,7 @@ function updateCarPhysics(dt) {
     if (Math.abs(game.carSpeed) < 0.15) game.carSpeed = 0;
   }
 
-  if (game.keys.drift) {
-    game.carSpeed *= Math.exp(-dt * 1.1);
-  }
+  if (game.keys.drift) game.carSpeed *= Math.exp(-dt * 1.1);
 
   let steerInput = 0;
   if (game.keys.left) steerInput += 1;
@@ -906,12 +893,12 @@ function updateCarPhysics(dt) {
     const speedRatio = Math.min(1, Math.abs(game.carSpeed) / 14);
     const driftBoost = game.keys.drift ? 1.45 : 1.0;
     game.carRot += game.steerAngle * dir * playerCarSpec.handling * driftBoost * speedRatio * dt;
+    if (camTouchId === null) game.camYawOffset *= Math.exp(-dt * 2.5);
   }
 
   game.carPos.x += Math.sin(game.carRot) * game.carSpeed * dt;
   game.carPos.z += Math.cos(game.carRot) * game.carSpeed * dt;
 
-  // Keep car out of deep ocean
   const r = Math.hypot(game.carPos.x, game.carPos.z);
   if (r > ISLAND_RADIUS - 22) {
     game.carPos.x *= (ISLAND_RADIUS - 22) / r;
@@ -927,14 +914,14 @@ function updateCarPhysics(dt) {
   playerCarMesh.position.copy(game.carPos);
   playerCarMesh.rotation.y = game.carRot;
 
-  // Animate wheels & brake lights
   const u = playerCarMesh.userData;
   if (u) {
     u.wheels.forEach((w, idx) => {
       w.rotation.x += game.carSpeed * dt * 2.1;
       if (idx < 2) w.rotation.y = game.steerAngle * 0.35;
     });
-    u.tailMat.emissiveIntensity = game.keys.down || game.keys.drift ? 3.5 : 1.3;
+    u.tailMat.emissiveIntensity = game.keys.down || game.keys.drift ? 3.5 : 1.4;
+    if (u.flames) u.flames.forEach(f => { f.visible = usingNitro; f.scale.y = 0.8 + Math.random() * 0.5; });
   }
 
   const kmh = Math.round(Math.abs(game.carSpeed) * 3.6);
@@ -947,7 +934,6 @@ function updateCarPhysics(dt) {
 }
 
 function updateProximityUI(activePos) {
-  // Enter car button when on foot near car
   const btnEE = document.getElementById('btnEnterExit');
   if (!game.inCar) {
     const carDist = Math.hypot(game.footPos.x - game.carPos.x, game.footPos.z - game.carPos.z);
@@ -959,7 +945,6 @@ function updateProximityUI(activePos) {
     }
   }
 
-  // Interactive world buildings
   const ctxBtn = document.getElementById('contextBtn');
   if (Math.hypot(activePos.x - PLACES.home.x, activePos.z - PLACES.home.z) < PLACES.home.radius) {
     game.contextAction = 'home';
@@ -983,31 +968,34 @@ const camTargetPos = new THREE.Vector3();
 const camLookAt = new THREE.Vector3();
 
 function updateCamera(dt) {
-  const lerpAlpha = 1 - Math.exp(-dt * 7.5);
+  const lerpAlpha = 1 - Math.exp(-dt * 8.0);
   if (game.inCar) {
-    const backX = -Math.sin(game.carRot);
-    const backZ = -Math.cos(game.carRot);
+    const yaw = game.carRot + game.camYawOffset;
+    const backX = -Math.sin(yaw);
+    const backZ = -Math.cos(yaw);
     if (game.cameraMode === 0) {
-      camTargetPos.set(game.carPos.x + backX * 8.6, game.carPos.y + 3.4, game.carPos.z + backZ * 8.6);
+      camTargetPos.set(game.carPos.x + backX * 8.6, game.carPos.y + 3.4 + game.camPitchOffset * 2.5, game.carPos.z + backZ * 8.6);
       camLookAt.set(game.carPos.x - backX * 4, game.carPos.y + 1.2, game.carPos.z - backZ * 4);
     } else if (game.cameraMode === 1) {
-      camTargetPos.set(game.carPos.x - backX * 0.4, game.carPos.y + 1.65, game.carPos.z - backZ * 0.4);
-      camLookAt.set(game.carPos.x - backX * 25, game.carPos.y + 1.35, game.carPos.z - backZ * 25);
+      const fX = Math.sin(game.carRot);
+      const fZ = Math.cos(game.carRot);
+      camTargetPos.set(game.carPos.x + fX * 0.4, game.carPos.y + 1.65, game.carPos.z + fZ * 0.4);
+      camLookAt.set(game.carPos.x + fX * 25, game.carPos.y + 1.35, game.carPos.z + fZ * 25);
       camera.position.copy(camTargetPos);
       camera.lookAt(camLookAt);
       return;
     } else {
-      camTargetPos.set(game.carPos.x + backX * 14, game.carPos.y + 6.2, game.carPos.z + backZ * 14);
+      camTargetPos.set(game.carPos.x + backX * 14, game.carPos.y + 6.2 + game.camPitchOffset * 3, game.carPos.z + backZ * 14);
       camLookAt.set(game.carPos.x, game.carPos.y + 1.1, game.carPos.z);
     }
   } else {
-    // Smooth third-person behind Lucia
+    const yaw = game.footRot + game.camYawOffset;
     const dist = game.cameraMode === 2 ? 9.5 : 5.8;
-    const h = game.cameraMode === 2 ? 4.4 : 2.7;
+    const h = (game.cameraMode === 2 ? 4.4 : 2.7) + game.camPitchOffset * 2.2;
     camTargetPos.set(
-      game.footPos.x - Math.sin(game.footRot) * dist,
-      game.footPos.y + h,
-      game.footPos.z - Math.cos(game.footRot) * dist
+      game.footPos.x - Math.sin(yaw) * dist,
+      game.footPos.y + Math.max(1.2, h),
+      game.footPos.z - Math.cos(yaw) * dist
     );
     camLookAt.set(game.footPos.x, game.footPos.y + 1.4, game.footPos.z);
   }
@@ -1025,8 +1013,7 @@ function animate() {
   fpsFrames++;
   fpsClock += dt;
   if (fpsClock >= 0.7) {
-    const fps = Math.round(fpsFrames / fpsClock);
-    document.getElementById('fpsBadge').textContent = `FPS: ${fps}`;
+    document.getElementById('fpsBadge').textContent = `FPS: ${Math.round(fpsFrames / fpsClock)}`;
     fpsFrames = 0;
     fpsClock = 0;
   }
@@ -1034,9 +1021,8 @@ function animate() {
   if (game.started && !game.paused) {
     update(dt);
   } else if (!game.started) {
-    // Cinematic orbit camera on Splash screen
-    const a = now * 0.00025;
-    camera.position.set(PLACES.home.x + Math.sin(a) * 32, 16, PLACES.home.z + Math.cos(a) * 32);
+    const a = now * 0.00028;
+    camera.position.set(PLACES.home.x + Math.sin(a) * 30, 15, PLACES.home.z + Math.cos(a) * 30);
     camera.lookAt(PLACES.home.x, 4, PLACES.home.z);
   }
 
@@ -1058,9 +1044,11 @@ updateHealthUI();
 setModeUI();
 
 const bar = document.getElementById('splashBar');
+const statusEl = document.getElementById('splashStatus');
 const btnStart = document.getElementById('btnStartGame');
-setTimeout(() => { bar.style.width = '100%'; }, 150);
-setTimeout(() => { btnStart.classList.remove('hidden'); }, 450);
+bar.style.width = '100%';
+statusEl.textContent = 'الجزيرة جاهزة 100% أوفلاين!';
+btnStart.classList.remove('hidden');
 
 btnStart.addEventListener('click', () => {
   sound.init();

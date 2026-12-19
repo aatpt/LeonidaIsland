@@ -3,14 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Leonida Island — GTA Open World</title>
+  <title>Leonida Island — GTA Open World v1.1</title>
   <link rel="stylesheet" href="./css/style.css" />
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "./vendor/three.module.min.js"
+  <script>
+    window.addEventListener('error', function(e) {
+      var el = document.getElementById('splashError');
+      if (el) {
+        el.classList.remove('hidden');
+        el.textContent = 'خطأ بالتشغيل: ' + (e.message || 'Unknown error');
       }
-    }
+    });
+    window.addEventListener('unhandledrejection', function(e) {
+      var el = document.getElementById('splashError');
+      if (el) {
+        el.classList.remove('hidden');
+        el.textContent = 'خطأ: ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason));
+      }
+    });
   </script>
 </head>
 <body>
@@ -20,16 +29,21 @@
 <!-- Loading / Title Splash -->
 <div id="splashScreen" class="splash">
   <div class="splash-card">
-    <div class="splash-badge">OFFLINE OPEN WORLD • 3D</div>
+    <div class="splash-badge">OFFLINE OPEN WORLD • 3D • v1.1</div>
     <h1>LEONIDA <span>ISLAND</span></h1>
     <p>جزيرة البداية • شخصية لوسيا • بيت تفاعلي • سيارات ومعارض • مهام أوفلاين</p>
     <div class="splash-progress"><div id="splashBar" class="splash-bar"></div></div>
+    <div id="splashStatus" class="splash-status">جاري تحميل الجزيرة والسيارات...</div>
+    <div id="splashError" class="splash-error hidden"></div>
     <button id="btnStartGame" class="btn-play hidden">▶ ابدأ اللعب</button>
   </div>
 </div>
 
 <!-- Main Landscape HUD -->
 <div id="hud" class="hud hidden">
+  <!-- Touch Drag Camera Layer -->
+  <div id="camDragLayer" class="cam-drag-layer"></div>
+
   <!-- Top Left: Minimap + Zone + Wanted -->
   <div class="hud-top-left">
     <div class="minimap-wrap">
@@ -38,7 +52,7 @@
     </div>
     <div class="zone-box">
       <div id="zoneName" class="zone-title">جزيرة ليونيدا</div>
-      <div id="clockText" class="zone-sub">☀️ 10:30 • مشمس</div>
+      <div id="clockText" class="zone-sub">☀️ 11:20 • مشمس</div>
       <div id="wantedStars" class="wanted-stars">☆☆☆☆☆</div>
     </div>
   </div>
@@ -57,14 +71,14 @@
       <div class="health-bar-bg"><div id="healthFill" class="health-bar-fill"></div></div>
     </div>
     <div class="quick-btns">
-      <button class="qbtn" id="btnPhone" title="المهام والكراج">📱</button>
+      <button class="qbtn" id="btnPhone" title="المهام والخدمات">📱</button>
       <button class="qbtn" id="btnCam" title="تغيير الكاميرا">🎥</button>
       <button class="qbtn" id="btnSound" title="الصوت">🔊</button>
       <button class="qbtn" id="btnSettings" title="الدقة والإعدادات">⚙</button>
     </div>
   </div>
 
-  <!-- Center-Bottom Dynamic Context Prompt (House, Shop, Dealership, Car) -->
+  <!-- Center-Bottom Dynamic Context Prompt -->
   <button id="contextBtn" class="context-btn hidden">✨ تفاعل</button>
 
   <!-- Toast Notification -->
@@ -72,14 +86,11 @@
 
   <!-- Bottom Left Controls -->
   <div class="controls-left">
-    <!-- On-Foot Virtual Joystick -->
     <div id="footControls" class="joystick-zone">
       <div id="joyBase" class="joy-base">
         <div id="joyKnob" class="joy-knob"></div>
       </div>
     </div>
-
-    <!-- In-Car Steering Pad -->
     <div id="carLeftControls" class="steer-pad hidden">
       <button id="btnLeft" class="ctrl-btn steer-btn">◀</button>
       <button id="btnRight" class="ctrl-btn steer-btn">▶</button>
@@ -98,16 +109,11 @@
 
   <!-- Bottom Right Controls -->
   <div class="controls-right">
-    <!-- Shared Enter/Exit Car Button -->
     <button id="btnEnterExit" class="action-round btn-car hidden">🚗<small>ركوب</small></button>
-
-    <!-- On-Foot Action Buttons -->
     <div id="footRightControls" class="right-cluster">
       <button id="btnSprint" class="action-round btn-sprint">🏃<small>ركض</small></button>
       <button id="btnJump" class="action-round btn-jump">⬆<small>قفز</small></button>
     </div>
-
-    <!-- In-Car Pedals & Nitro -->
     <div id="carRightControls" class="right-cluster hidden">
       <div class="car-aux-col">
         <button id="btnNitro" class="mini-round btn-nitro">🔥<small>نيترو</small></button>
@@ -162,7 +168,7 @@
         </select>
       </div>
       <div class="field">
-        <label>وقت اليوم (الطقس والإضاءة)</label>
+        <label>وقت اليوم (الإضاءة)</label>
         <select id="optTime">
           <option value="day" selected>☀️ نهار مشمس</option>
           <option value="sunset">🌇 غروب فايس سيتي</option>
@@ -179,7 +185,7 @@
     </div>
     <div class="modal-foot">
       <span id="fpsBadge" class="fps-badge">FPS: 60</span>
-      <button id="btnResetSave" class="btn-danger">إعادة اللعبة من الصفر</button>
+      <button id="btnResetSave" class="btn-danger">إعادة اللعبة</button>
       <button class="btn-primary" data-close="settingsModal">حفظ ومتابعة</button>
     </div>
   </div>
@@ -230,6 +236,6 @@
   </div>
 </div>
 
-<script type="module" src="./js/main.js"></script>
+<script src="./js/game.bundle.js"></script>
 </body>
 </html>
