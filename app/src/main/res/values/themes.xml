@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.LeonidaGame" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">#090514</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:statusBarColor">#090514</item>
+        <item name="android:navigationBarColor">#090514</item>
+    </style>
+</resources>

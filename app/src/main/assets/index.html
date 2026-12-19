@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Leonida Island — GTA Open World</title>
+  <link rel="stylesheet" href="./css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<!-- Loading / Title Splash -->
+<div id="splashScreen" class="splash">
+  <div class="splash-card">
+    <div class="splash-badge">OFFLINE OPEN WORLD • 3D</div>
+    <h1>LEONIDA <span>ISLAND</span></h1>
+    <p>جزيرة البداية • شخصية لوسيا • بيت تفاعلي • سيارات ومعارض • مهام أوفلاين</p>
+    <div class="splash-progress"><div id="splashBar" class="splash-bar"></div></div>
+    <button id="btnStartGame" class="btn-play hidden">▶ ابدأ اللعب</button>
+  </div>
+</div>
+
+<!-- Main Landscape HUD -->
+<div id="hud" class="hud hidden">
+  <!-- Top Left: Minimap + Zone + Wanted -->
+  <div class="hud-top-left">
+    <div class="minimap-wrap">
+      <canvas id="minimap" width="136" height="136"></canvas>
+      <div class="minimap-north">N</div>
+    </div>
+    <div class="zone-box">
+      <div id="zoneName" class="zone-title">جزيرة ليونيدا</div>
+      <div id="clockText" class="zone-sub">☀️ 10:30 • مشمس</div>
+      <div id="wantedStars" class="wanted-stars">☆☆☆☆☆</div>
+    </div>
+  </div>
+
+  <!-- Top Center: Mission Objective Banner -->
+  <div id="missionBanner" class="mission-banner">
+    <div class="mission-tag" id="missionTag">المهمة الحالية</div>
+    <div class="mission-text" id="missionText">اخرج من البيت وتوجه نحو سيارتك</div>
+    <div class="mission-meta" id="missionMeta">المسافة: -- م</div>
+  </div>
+
+  <!-- Top Right: Money, Health, Quick Menu Buttons -->
+  <div class="hud-top-right">
+    <div class="stats-pill">
+      <div class="money-row" id="moneyDisplay">$1,500</div>
+      <div class="health-bar-bg"><div id="healthFill" class="health-bar-fill"></div></div>
+    </div>
+    <div class="quick-btns">
+      <button class="qbtn" id="btnPhone" title="المهام والكراج">📱</button>
+      <button class="qbtn" id="btnCam" title="تغيير الكاميرا">🎥</button>
+      <button class="qbtn" id="btnSound" title="الصوت">🔊</button>
+      <button class="qbtn" id="btnSettings" title="الدقة والإعدادات">⚙</button>
+    </div>
+  </div>
+
+  <!-- Center-Bottom Dynamic Context Prompt (House, Shop, Dealership, Car) -->
+  <button id="contextBtn" class="context-btn hidden">✨ تفاعل</button>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Bottom Left Controls -->
+  <div class="controls-left">
+    <!-- On-Foot Virtual Joystick -->
+    <div id="footControls" class="joystick-zone">
+      <div id="joyBase" class="joy-base">
+        <div id="joyKnob" class="joy-knob"></div>
+      </div>
+    </div>
+
+    <!-- In-Car Steering Pad -->
+    <div id="carLeftControls" class="steer-pad hidden">
+      <button id="btnLeft" class="ctrl-btn steer-btn">◀</button>
+      <button id="btnRight" class="ctrl-btn steer-btn">▶</button>
+    </div>
+  </div>
+
+  <!-- Bottom Center Speedometer (In-Car Only) -->
+  <div id="speedoBox" class="speedo-box hidden">
+    <div class="speed-num" id="speedVal">0</div>
+    <div class="speed-meta">
+      <span id="gearVal" class="gear-pill">D1</span>
+      <span>كم/س</span>
+    </div>
+    <div class="nitro-bar-bg"><div id="nitroFill" class="nitro-bar-fill"></div></div>
+  </div>
+
+  <!-- Bottom Right Controls -->
+  <div class="controls-right">
+    <!-- Shared Enter/Exit Car Button -->
+    <button id="btnEnterExit" class="action-round btn-car hidden">🚗<small>ركوب</small></button>
+
+    <!-- On-Foot Action Buttons -->
+    <div id="footRightControls" class="right-cluster">
+      <button id="btnSprint" class="action-round btn-sprint">🏃<small>ركض</small></button>
+      <button id="btnJump" class="action-round btn-jump">⬆<small>قفز</small></button>
+    </div>
+
+    <!-- In-Car Pedals & Nitro -->
+    <div id="carRightControls" class="right-cluster hidden">
+      <div class="car-aux-col">
+        <button id="btnNitro" class="mini-round btn-nitro">🔥<small>نيترو</small></button>
+        <button id="btnHorn" class="mini-round">📯</button>
+        <button id="btnDrift" class="mini-round btn-drift">💨<small>تفحيط</small></button>
+      </div>
+      <button id="btnBrake" class="pedal-btn pedal-brake">فرامل<br><span>R</span></button>
+      <button id="btnGas" class="pedal-btn pedal-gas">بنزين<br><span>⚡</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Settings & Graphics -->
+<div id="settingsModal" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>⚙ إعدادات الدقة والأداء</h3>
+      <button class="m-close" data-close="settingsModal">✕</button>
+    </div>
+    <div class="modal-body grid-2">
+      <div class="field">
+        <label>دقة العرض (Resolution)</label>
+        <select id="optRes">
+          <option value="0.5">منخفضة جداً (0.5x • أسرع)</option>
+          <option value="0.75">متوسطة (0.75x • متوازنة)</option>
+          <option value="1.0" selected>عالية (1.0x • ممتازة)</option>
+          <option value="1.25">فائقة (1.25x • للأجهزة القوية)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>جودة الظلال (Shadows)</label>
+        <select id="optShadows">
+          <option value="off">إيقاف (أعلى فريمات)</option>
+          <option value="low">متوسطة</option>
+          <option value="high" selected>عالية</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>كثافة الناس والمرور</label>
+        <select id="optTraffic">
+          <option value="low">قليلة (سلاسة قصوى)</option>
+          <option value="medium" selected>متوسطة (متوازنة)</option>
+          <option value="high">عالية (مدينة حية)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>مسافة الرؤية (Draw Distance)</label>
+        <select id="optViewDist">
+          <option value="260">قريبة (260م)</option>
+          <option value="420" selected>متوسطة (420م)</option>
+          <option value="650">بعيدة (650م)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>وقت اليوم (الطقس والإضاءة)</label>
+        <select id="optTime">
+          <option value="day" selected>☀️ نهار مشمس</option>
+          <option value="sunset">🌇 غروب فايس سيتي</option>
+          <option value="night">🌙 ليل أضواء نيون</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>الطقس</label>
+        <select id="optWeather">
+          <option value="clear" selected>صافي</option>
+          <option value="rain">🌧 ممطر (شوارع مبللة)</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span id="fpsBadge" class="fps-badge">FPS: 60</span>
+      <button id="btnResetSave" class="btn-danger">إعادة اللعبة من الصفر</button>
+      <button class="btn-primary" data-close="settingsModal">حفظ ومتابعة</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Lucia's Home / Wardrobe -->
+<div id="wardrobeModal" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>🏠 بيت لوسيا • خزانة الملابس والاستراحة</h3>
+      <button class="m-close" data-close="wardrobeModal">✕</button>
+    </div>
+    <div class="home-actions">
+      <button id="btnHomeSleep" class="btn-accent">🛏 نوم (تغيير الوقت + شفاء كامل)</button>
+      <button id="btnHomeSave" class="btn-primary">💾 حفظ التقدم</button>
+    </div>
+    <div id="outfitGrid" class="cards-grid"></div>
+  </div>
+</div>
+
+<!-- Modal: Car Dealership & Garage -->
+<div id="dealerModal" class="modal hidden">
+  <div class="modal-box modal-wide">
+    <div class="modal-head">
+      <h3 id="dealerTitle">🏎 معرض سيارات فيرونا • الكراج</h3>
+      <button class="m-close" data-close="dealerModal">✕</button>
+    </div>
+    <div class="paint-row">
+      <span>لون الصبغ السريع:</span>
+      <div id="paintSwatches" class="swatches"></div>
+    </div>
+    <div id="carGrid" class="cards-grid"></div>
+  </div>
+</div>
+
+<!-- Modal: Phone (Missions & Quick Spawn) -->
+<div id="phoneModal" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>📱 هاتف لوسيا • المهام والخدمات</h3>
+      <button class="m-close" data-close="phoneModal">✕</button>
+    </div>
+    <div id="missionList" class="mission-list"></div>
+    <div class="home-actions" style="margin-top:10px;">
+      <button id="btnCallCar" class="btn-accent">🚗 استدعاء سيارتي الحالية</button>
+      <button id="btnTeleportHome" class="btn-primary">🏠 انتقال سريع للبيت</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
